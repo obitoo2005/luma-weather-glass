@@ -1,0 +1,28 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace = 'dev.luma.weather'
+    compileSdk = 37
+    defaultConfig {
+        applicationId = 'dev.luma.weather'
+        minSdk = 31
+        targetSdk = 37
+        versionCode = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionName = '1.0.0'
+    }
+    if (System.getenv('SIGNING_FILE')) {
+        signingConfigs {
+            production {
+                storeFile = file(System.getenv('SIGNING_FILE'))
+                storePassword = System.getenv('SIGNING_PASSWORD')
+                keyAlias = 'luma'
+                keyPassword = System.getenv('SIGNING_PASSWORD')
+            }
+        }
+        buildTypes.release.signingConfig = signingConfigs.production
+    }
+}
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}
