@@ -162,7 +162,7 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
         }
         c.restore()
         val weather=app.data
-        val mode=when(app.theme) {
+        val mode=when(app.skyTheme) {
             1 -> 3
             2 -> 0
             3 -> 1
@@ -386,7 +386,7 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
                 hit(title+i,x,y+22,w,54f) {pick(i);app.save()}
             }
         }
-        options(94f,"Sky",listOf("Auto","Day","Dusk","Night"),app.theme){app.theme=it}
+        options(94f,"Sky",listOf("Auto","Day","Dusk","Night"),app.skyTheme){app.skyTheme=it}
         options(190f,"Temperature and wind",listOf("°C  ·  km/h","°F  ·  mph"),if(app.imperial) 1 else 0){app.imperial=it==1}
         options(286f,"Glass quality",listOf("Eco","Balanced","Ultra"),app.quality){app.quality=it}
         pane("sliders",18f,388f,354f,213f)

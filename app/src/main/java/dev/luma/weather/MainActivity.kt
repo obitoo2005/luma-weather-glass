@@ -34,7 +34,7 @@ class MainActivity : Activity(), SensorEventListener {
     var motion = true
     var haptics = true
     var tint = .48f
-    var theme = 0
+    var skyTheme = 0
     var quality = 1
 
     override fun onCreate(state: Bundle?) {
@@ -50,7 +50,7 @@ class MainActivity : Activity(), SensorEventListener {
         haptics = prefs.getBoolean("haptics",true)
         tint = prefs.getFloat("tint",.48f)
         quality = prefs.getInt("quality",1)
-        theme = prefs.getInt("theme",0)
+        skyTheme = prefs.getInt("skyTheme",0)
         glass = Glass(this)
         ui = Dashboard(this,glass)
         search = EditText(this).apply {
@@ -138,7 +138,7 @@ class MainActivity : Activity(), SensorEventListener {
         saved.forEach { list.put(it.encode()) }
         prefs.edit().putString("cities",list.toString()).putString("city",city.key)
             .putBoolean("imperial",imperial).putBoolean("motion",motion).putBoolean("haptics",haptics)
-            .putFloat("tint",tint).putInt("theme",theme).putInt("quality",quality).apply()
+            .putFloat("tint",tint).putInt("skyTheme",skyTheme).putInt("quality",quality).apply()
     }
     fun select(place: City) {
         if (saved.none { it.key == place.key }) saved.add(place)
