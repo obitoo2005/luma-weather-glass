@@ -35,34 +35,39 @@ capture(){
     sleep 2
     adb shell pidof dev.luma.weather
     adb exec-out screencap -p > "checks/$1.png"
+    adb shell dumpsys window | grep 'mCurrentFocus' | grep 'dev.luma.weather'
 }
 sleep 9
 capture today
-adb shell input swipe 390 880 390 382 500
+read -r ox oy scale height < <(adb logcat -d -v raw -s LumaLayout:D | tr -d '\r' | grep -E '^[0-9.]+ ' | tail -n 1)
+echo "Testing layout $ox $oy $scale $height"
+px(){ awk -v x="$1" -v scale="$scale" -v o="$ox" 'BEGIN {print int(o+scale*x)}'; }
+py(){ awk -v y="$1" -v scale="$scale" -v h="$height" -v o="$oy" 'BEGIN {print int(o+scale*(y<0?h+y:y))}'; }
+tap(){ adb shell input tap "$(px "$1")" "$(py "$2")"; }
+adb shell input swipe "$(px 195)" "$(py -349)" "$(px 195)" "$(py 152)" 500
 capture expanded
-adb shell input tap 313 1540
+tap 156 -43
 capture week
-adb shell input tap 348 570
+tap 175 280
 capture day
 adb shell input keyevent 4
-adb shell input tap 489 1540
+sleep 1
+tap 244 -43
 capture places
-adb shell input tap 680 1540
+tap 339 -43
 sleep 2
 adb shell input text Zurich
 sleep 3
 capture search
-adb shell input keyevent 4
+tap 348 38
 sleep 1
-adb shell input keyevent 4
-sleep 1
-adb shell input tap 684 122
+tap 347 37
 capture settings
-adb shell input tap 478 330
+tap 238 143
 sleep 1
-adb shell input keyevent 4
+tap 42 37
 sleep 1
-adb shell input tap 135 1540
+tap 68 -43
 capture dusk
 adb logcat -b crash -d > checks/crash.txt
 ! grep -q 'Process: dev.luma.weather' checks/crash.txt
