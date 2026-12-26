@@ -116,7 +116,7 @@ object Landscape {
         // Mirror the sky in a lake, then lay glints and a deepening wash over it.
         val reflection = Bitmap.createBitmap(bitmap,0,0,1080,1100)
         canvas.save()
-        canvas.translate(0f,537f);canvas.scale(1f,-1f)
+        canvas.translate(0f,1074f);canvas.scale(1f,-1f)
         canvas.drawBitmap(reflection,null,RectF(0f,0f,1000f,537f),p.apply { shader=null; color=Color.WHITE })
         canvas.restore()
         reflection.recycle()

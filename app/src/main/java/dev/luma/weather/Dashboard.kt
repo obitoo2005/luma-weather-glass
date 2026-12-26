@@ -23,6 +23,7 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
     private var ox = 0f
     private var oy = 0f
     private var h = 790f
+    private var lastLayout = ""
     var ime = 0
     var tilt = 0f
     private var page = 0
@@ -126,6 +127,11 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
         h=min(hh/s,922f)
         ox=paddingLeft+(ww-390*s)/2
         oy=paddingTop+(hh-h*s)/2
+        val layout="$ox $oy $s $h"
+        if (lastLayout != layout) {
+            android.util.Log.d("LumaLayout",layout)
+            lastLayout=layout
+        }
         val now=SystemClock.uptimeMillis()
         val dt=((now-lastTime)*.001f).coerceIn(.001f,.033f)
         lastTime=now
