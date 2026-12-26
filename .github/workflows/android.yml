@@ -28,7 +28,7 @@ jobs:
           trap 'rm -f "$SIGNING_FILE"' EXIT
           echo "$SIGNING_DATA" | base64 --decode > "$SIGNING_FILE"
           unset SIGNING_DATA
-          ./gradlew testReleaseUnitTest assembleRelease --stacktrace
+          ./gradlew :app:test :app:assembleRelease --stacktrace
           cp app/build/outputs/apk/release/app-release.apk Luma-Weather.apk
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs Luma-Weather.apk
           sha256sum Luma-Weather.apk > SHA256SUMS
@@ -39,4 +39,5 @@ jobs:
             Luma-Weather.apk
             SHA256SUMS
           if-no-files-found: error
+
 
