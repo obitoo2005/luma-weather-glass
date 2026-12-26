@@ -6,7 +6,15 @@ export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/c
 sudo chmod 666 /dev/kvm
 image="system-images;android-$API;google_apis;x86_64"
 sdkmanager "emulator" "platform-tools" "$image" > checks/install.log
-echo no | avdmanager create avd -n luma -k "$image" --device pixel_5
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+echo no | avdmanager create avd -n luma -k "$image" --device pixel_5 --force
+avdmanager list avd
+emulator -list-avds
+if [ ! -f "$ANDROID_AVD_HOME/luma.ini" ]; then
+    find "$HOME" -name luma.ini -print
+    exit 1
+fi
 adb start-server
 emulator -avd luma -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -camera-back none -memory 3072 -no-metrics > checks/emulator.log 2>&1 &
 pid=$!
