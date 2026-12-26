@@ -63,11 +63,23 @@ tap 348 38
 sleep 1
 tap 347 37
 capture settings
-tap 238 143
+tap 238 207
 sleep 1
 tap 42 37
 sleep 1
 tap 68 -43
 capture dusk
+for named in white black gradient; do
+    tap 347 37
+    sleep 1
+    case "$named" in
+        white) tap 152 125 ;;
+        black) tap 238 125 ;;
+        gradient) tap 324 125 ;;
+    esac
+    sleep 1
+    tap 42 37
+    capture "$named"
+done
 adb logcat -b crash -d > checks/crash.txt
 ! grep -q 'Process: dev.luma.weather' checks/crash.txt

@@ -13,6 +13,7 @@ class Symbols {
         c.save()
         c.translate(x-size/2,y-size/2)
         c.scale(size/24,size/24)
+        val pearl=color==0xFF101D31.toInt()
         p.style = Paint.Style.STROKE
         p.color = color
         p.strokeWidth = 1.85f
@@ -27,7 +28,7 @@ class Symbols {
             close()
         }
         fun sun() {
-            p.color = 0xFFFFD264.toInt()
+            p.color = if(pearl) 0xFFFFA522.toInt() else 0xFFFFD264.toInt()
             p.style = Paint.Style.FILL
             ring(12,12,6.4f)
             p.strokeWidth = 1.8f
@@ -35,7 +36,7 @@ class Symbols {
         }
         fun moon() {
             p.style = Paint.Style.FILL
-            p.color = 0xFFFFEAC1.toInt()
+            p.color = if(pearl) 0xFF576BD2.toInt() else 0xFFFFEAC1.toInt()
             path {
                 moveTo(15.7f,2.5f)
                 cubicTo(4f,-1f,-3f,15f,8f,20.6f)
@@ -87,7 +88,7 @@ class Symbols {
                 if(name in listOf("rain","snow","bolt")) c.translate(0f,-3f)
                 if(name=="part" || name=="eve") { c.translate(0f,5f);c.scale(.86f,.86f) }
                 p.style = Paint.Style.FILL
-                p.shader = LinearGradient(0f,7f,0f,20f,Color.WHITE,0xFFB7D9FA.toInt(),Shader.TileMode.CLAMP)
+                p.shader = LinearGradient(0f,7f,0f,20f,if(pearl) 0xFFA6CDF1.toInt() else Color.WHITE,if(pearl) 0xFF5895CF.toInt() else 0xFFB7D9FA.toInt(),Shader.TileMode.CLAMP)
                 cloud()
                 p.shader = null
                 p.color = 0xFF8DDBFF.toInt()

@@ -5,11 +5,15 @@ uniform vec2 resolution, finger, state;
 uniform vec3 layoutInfo;
 uniform vec4 rect, effects;
 uniform float radius, joinAmount;
-uniform int quality;
+uniform int quality, appearance;
 out vec4 color;
 
 vec2 skyUV(vec2 uv) {
     float t = effects.x;
+    if(appearance>0){
+        uv += vec2(.013*sin(t*.56+uv.y*6.)+.013*effects.y,.026*sin(t*.45+uv.x*4.));
+        return uv;
+    }
     float lake = smoothstep(.537,.55,uv.y);
     float ripple = sin(uv.y*650. + t*1.5 + uv.x*6.) + .65*sin(uv.y*355. - t*2.1);
     uv.x = .5+(uv.x-.5)*.967 + effects.y*.013 + lake*ripple*.004;
@@ -42,7 +46,9 @@ void main(){
         color=vec4(base,1.);
         return;
     }
-    vec2 a = p-rect.xy;
+    vec2 touch = p-finger;
+    float pressure=state.x*exp(-dot(touch,touch)/6900.);
+    vec2 a = (p-rect.xy)*(1.-pressure*.023);
     vec2 b = rect.zw;
     float dist = rounded(a,b,radius);
     float aa = .86/layoutInfo.z;
@@ -51,9 +57,9 @@ void main(){
     vec2 normal = normalize(vec2(rounded(a+vec2(.4,0.),b,radius)-dist,
         rounded(a+vec2(0.,.4),b,radius)-dist)+.00001);
     float rim=exp(min(0.,dist)*.14);
-    float lens=pow(rim,1.25)*(17.+state.x*8.);
+    float lens=pow(rim,1.1)*(20.+pressure*13.);
     vec2 uvStep=layoutInfo.z/resolution;
-    vec2 pos = skyUV(uv - (normal*lens+a*.036)*uvStep);
+    vec2 pos = skyUV(uv - (normal*lens+a*.036+touch*pressure*.24)*uvStep);
     float blur = (1.-rim)*(.85+effects.z*3.3);
     vec3 c=textureLod(scene,pos,blur).rgb;
     if(quality>0){
@@ -67,13 +73,23 @@ void main(){
     }
     float luma=dot(c,vec3(.2126,.7152,.0722));
     c=mix(vec3(luma),c,1.16);
-    c=mix(c,vec3(.05,.095,.20),.13+effects.z*.37+luma*.26);
-    c+=vec3(.073,.093,.123)*(1.-.39*a.y/b.y)+state.y*vec3(.15,.20,.25);
+    float sweep = pow(max(0.,cos(a.x*.015+a.y*.009-effects.x*.85-effects.y)),6.);
+    if(appearance==1) {
+        c=mix(c,vec3(1.),.18+.42*effects.z);
+        c-=vec3(.125,.093,.045)*(.54+.39*a.y/b.y+.65*rim+state.y*.55);
+        c+=.032*sweep;
+    } else if(appearance==2) {
+        c=vec3(.055+.062*effects.z+.023*sweep+.043*rim-.032*a.y/b.y+.14*state.y);
+    } else {
+        c=mix(c,vec3(.05,.075,.17),.13+effects.z*.37+luma*.28);
+        c+=vec3(.073,.093,.123)*(1.-.39*a.y/b.y)+state.y*vec3(.15,.20,.25);
+        c+=.031*sweep;
+    }
     vec2 light=normalize(vec2(-.56+effects.y*.9,-.85));
     float shine=pow(abs(dot(normal,light)),3.);
     float edge=1.-smoothstep(.15,1.25,-dist);
-    c+=edge*(.23+.58*shine) + pow(rim,2.)*(.035+.19*shine);
+    c+=edge*(.19+.58*shine+.1*sweep) + pow(rim,2.)*(.035+.19*shine);
     c+=.055*rim*max(0.,normal.y);
-    c+=state.x*.24*exp(-length(p-finger)/72.);
+    c+=pressure*.19;
     color=vec4(c,1.-smoothstep(-aa,aa,dist));
 }

@@ -35,6 +35,8 @@ class MainActivity : Activity(), SensorEventListener {
     var haptics = true
     var tint = .48f
     var skyTheme = 0
+    var appearance = 0
+        private set
     var quality = 1
 
     override fun onCreate(state: Bundle?) {
@@ -79,6 +81,11 @@ class MainActivity : Activity(), SensorEventListener {
         root.addView(ui)
         root.addView(search, FrameLayout.LayoutParams(1,1))
         setContentView(root)
+        applyAppearance(prefs.getInt("appearance",0))
+        val hz = display?.supportedModes?.filter {
+            it.physicalWidth == display?.mode?.physicalWidth && it.physicalHeight == display?.mode?.physicalHeight
+        }?.maxOfOrNull { it.refreshRate } ?: 60f
+        window.attributes = window.attributes.apply { preferredRefreshRate=hz }
         root.setOnApplyWindowInsetsListener { _,insets ->
             val safe = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             ui.setPadding(safe.left,safe.top,safe.right,safe.bottom)
@@ -138,7 +145,17 @@ class MainActivity : Activity(), SensorEventListener {
         saved.forEach { list.put(it.encode()) }
         prefs.edit().putString("cities",list.toString()).putString("city",city.key)
             .putBoolean("imperial",imperial).putBoolean("motion",motion).putBoolean("haptics",haptics)
-            .putFloat("tint",tint).putInt("skyTheme",skyTheme).putInt("quality",quality).apply()
+            .putFloat("tint",tint).putInt("skyTheme",skyTheme).putInt("quality",quality)
+            .putInt("appearance",appearance).apply()
+    }
+    fun applyAppearance(value: Int) {
+        appearance=value
+        val light=value==1
+        val bars=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        window.insetsController?.setSystemBarsAppearance(if(light) bars else 0,bars)
+        search.setTextColor(if(light) 0xFF101C2D.toInt() else Color.WHITE)
+        search.setHintTextColor(if(light) 0xFF51647A.toInt() else 0xBBFFFFFF.toInt())
+        ui.invalidate()
     }
     fun select(place: City) {
         if (saved.none { it.key == place.key }) saved.add(place)

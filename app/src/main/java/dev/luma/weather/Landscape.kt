@@ -6,7 +6,44 @@ import kotlin.random.Random
 
 /** An original landscape in normalized coordinates. Only rasterized on a sky change. */
 object Landscape {
+    // The studio themes use broad, curved light bands. The shader animates their
+    // coordinates and refracts the same image through the controls.
+    private fun studio(mode: Int): Bitmap {
+        val b=Bitmap.createBitmap(640,1280,Bitmap.Config.ARGB_8888)
+        val c=Canvas(b)
+        val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+        if(mode==5) { c.drawColor(Color.BLACK); return b }
+        val pearl=mode==4
+        c.drawColor(if(pearl) Color.WHITE else 0xFF060713.toInt())
+        fun glow(x: Float,y: Float,r: Float,col: Int) {
+            p.shader=RadialGradient(x,y,r,col,col and 0xFFFFFF,Shader.TileMode.CLAMP)
+            c.drawCircle(x,y,r,p)
+        }
+        if(pearl) {
+            glow(650f,410f,525f,0xBED7EAFF.toInt())
+            glow(20f,970f,510f,0xB6DFE2FF.toInt())
+        } else {
+            glow(545f,356f,566f,0xD35439C8.toInt())
+            glow(60f,745f,556f,0xBE164DA8.toInt())
+            glow(674f,1030f,544f,0xBD862E7A.toInt())
+        }
+        for(i in 0..3) {
+            val y=480f+i*156
+            val edge=Path().apply {
+                moveTo(-50f,y+225)
+                cubicTo(210f,y-165,425f,y+206,715f,y-298)
+                lineTo(715f,1460f);lineTo(-50f,1460f);close()
+            }
+            c.save();c.clipPath(edge)
+            val col=if(pearl) 0xF0FFFFFF.toInt() else listOf(0xBCC58CFF,0xAE5BCAFF,0xCB7555FF,0xABFF77CC)[i].toInt()
+            glow(485f,y-58,330f,col)
+            glow(120f,y+8,235f,if(pearl) 0x5596BBE6 else 0x80293290.toInt())
+            c.restore()
+        }
+        return b
+    }
     fun render(mode: Int): Bitmap {
+        if(mode>=4) return studio(mode)
         val bitmap = Bitmap.createBitmap(1080, 2048, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.scale(1.08f, 2.048f)

@@ -84,6 +84,7 @@ class Glass(context: Context) : GLSurfaceView(context), GLSurfaceView.Renderer {
         glUniform4f(loc("effects"),f.time,f.tilt,f.tint,f.wet)
         glUniform2f(loc("finger"),f.touchX,f.touchY)
         glUniform1i(loc("quality"),f.quality)
+        glUniform1i(loc("appearance"),(f.mode-3).coerceAtLeast(0))
         glDisable(GL_SCISSOR_TEST)
         glDisable(GL_BLEND)
         glUniform1f(loc("radius"),-1f)

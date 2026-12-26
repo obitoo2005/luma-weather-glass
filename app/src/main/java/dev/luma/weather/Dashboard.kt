@@ -11,10 +11,12 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val symbols = Symbols()
     private val fonts = (2..7).associateWith { Typeface.create(resources.getFont(R.font.inter),it*100,false) }
-    private val white = Color.WHITE
-    private val soft = 0xDDEDF5FF.toInt()
-    private val ice = 0xFFAEEBFF.toInt()
-    private val gold = 0xFFFFDA8B.toInt()
+    private val light get() = app.appearance==1
+    private val white get() = if(light) 0xFF101D31.toInt() else Color.WHITE
+    private val soft get() = if(light) 0xFF40546A.toInt() else 0xDDEDF5FF.toInt()
+    private val ice get() = if(light) 0xFF0869A8.toInt() else 0xFFAEEBFF.toInt()
+    private val gold get() = if(light) 0xFFAF5200.toInt() else 0xFFFFDA8B.toInt()
+    private val divider get() = if(light) 0x32273B5C else 0x42FFFFFF
     private lateinit var c: Canvas
     private val panes = ArrayList<Pane>()
     private data class Target(val id: String,val bounds: RectF,val action: ()->Unit)
@@ -49,6 +51,12 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
     private var dy = 0f
     private var start = 0f
     private var startLift = 0f
+    private var tracker: VelocityTracker? = null
+    private var glide = 0f
+    private var wetPress = 0f
+    private val indicator = mutableMapOf<String,Float>()
+    private var easing = 1f
+    private var moving = false
     private var drag = ""
     private var originTime = SystemClock.uptimeMillis()
     private val panel get() = h-371f-lift
@@ -60,6 +68,7 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
     private val refresh = Runnable { if(active) invalidate() }
 
     private fun navigate(to: Int) {
+        glide=0f
         if (page==4 || to==4) app.showInput(to==4)
         if (to>=3 && page<3) previous=page
         if (to==0 && page!=0) { expanded=false; lift=0f; velocity=0f }
@@ -85,7 +94,7 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
         p.textSize=size
         p.textAlign=if(center) Paint.Align.CENTER else Paint.Align.LEFT
         p.letterSpacing=if(size>60) -.075f else if(size>18) -.035f else -.012f
-        p.setShadowLayer(3.5f,0f,1f,0x39071736)
+        if(!light) p.setShadowLayer(3.5f,0f,1f,0x39071736)
         var t=str
         if(p.measureText(t)>limit) {
             val count=p.breakText(t,true,max(1f,limit-p.measureText("…")),null)
@@ -98,13 +107,13 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
         p.style=Paint.Style.FILL;p.color=color
         c.drawRoundRect(x,y,x+w,y+height,r,r,p)
     }
-    private fun rule(x: Float,y: Float,w: Float) = box(x,y,w,.72f,.36f,0x42FFFFFF)
+    private fun rule(x: Float,y: Float,w: Float) = box(x,y,w,.72f,.36f,divider)
     private fun icon(name: String,x: Float,y: Float,size: Float,col: Int=white) = symbols.draw(c,name,x,y,size,col)
     private fun hit(id: String,x: Float,y: Float,w: Float,height: Float,action: ()->Unit) {
         targets.add(Target(id,RectF(x,y,x+w,y+height),action))
     }
     private fun pane(id: String,x: Float,y: Float,w: Float,height: Float,r: Float=29f,highlight: Float=0f) {
-        val f=if(id==pressed) force else 0f
+        val f=if(id==pressed) force else if(fx in x..x+w && fy in y..y+height) wetPress else 0f
         val d=if(w<100) f*2 else f*1.3f
         panes.add(Pane(x-d,y-d,w+2*d,height+2*d,r+d,f,highlight))
     }
@@ -137,14 +146,28 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
         lastTime=now
         val targetTab=(if(page<3) page else previous).toFloat()
         val targetLift=if(expanded) travel else 0f
-        val damping=exp(-20f*dt)
-        tabSpeed=(tabSpeed+(targetTab-tab)*430f*dt)*damping
-        tab+=tabSpeed*dt
-        if(drag!="lift") {
-            velocity=(velocity+(targetLift-lift)*420f*dt)*damping
-            lift+=velocity*dt
+        moving=false
+        easing=if(app.motion) 1f-exp(-17f*dt) else 1f
+        // Substeps keep spring travel nearly identical on 60, 90 and 120 Hz displays.
+        val steps=ceil(dt*240f).toInt()
+        val delta=dt/steps
+        repeat(steps) {
+            tabSpeed+=((targetTab-tab)*475f-32f*tabSpeed)*delta
+            tab+=tabSpeed*delta
+            if(drag!="lift") {
+                velocity+=((targetLift-lift)*400f-34f*velocity)*delta
+                lift+=velocity*delta
+            }
         }
-        force+=(if(down!=null) 1f-force else -force)*min(1f,dt*19f)
+        if(app.motion && abs(glide)>2f && down==null) {
+            val distance=glide*dt
+            if(page==0) scroll=(scroll+distance).coerceIn(0f,18*56f)
+            else listOffset=(listOffset+distance).coerceIn(0f,maxList)
+            glide*=exp(-5.4f*dt)
+            moving=true
+        }
+        force+=((if(down!=null) 1f else 0f)-force)*(1f-exp(-21f*dt))
+        wetPress=if(app.motion) force else 0f
         if(!app.motion) {
             tab=targetTab
             if(drag!="lift") lift=targetLift
@@ -168,7 +191,7 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
         }
         c.restore()
         val weather=app.data
-        val mode=when(app.skyTheme) {
+        val mode=if(app.appearance>0) app.appearance+3 else when(app.skyTheme) {
             1 -> 3
             2 -> 0
             3 -> 1
@@ -180,14 +203,14 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
                 else -> 0
             }
         }
-        val wet=if(weather!=null && (weather.code in 51..67 || weather.code in 80..82 || weather.code>=95)) 1f else 0f
+        val wet=if(app.appearance==0 && weather!=null && (weather.code in 51..67 || weather.code in 80..82 || weather.code>=95)) 1f else 0f
         glass.show(Frame(panes.toList(),s,ox,oy,mode,if(app.motion) (now-originTime)/1000f else 0f,
             if(app.motion) tilt else 0f,fx,fy,app.tint,app.quality,wet))
         removeCallbacks(refresh)
         if(active && app.motion) {
-            if(down!=null || force>.01f || abs(tab-targetTab)>.003f || abs(lift-targetLift)>.25f)
+            if(moving || down!=null || force>.01f || abs(tab-targetTab)>.003f || abs(lift-targetLift)>.25f || abs(velocity)>2 || abs(tabSpeed)>.02f)
                 postInvalidateOnAnimation()
-            else postDelayed(refresh, when(app.quality){0->160L;1->64L;else->33L})
+            else postDelayed(refresh, when(app.quality){0->90L;1->32L;else->15L})
         }
     }
 
@@ -238,7 +261,7 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
             hit("unit",18f,96f,197f,105f) {app.imperial=!app.imperial;app.save()}
         }
         pane("forecast",18f,y,354f,171f)
-        box(173f,y+9,44f,4f,2f,0x88FFFFFF.toInt())
+        box(173f,y+9,44f,4f,2f,if(light) 0x66506786 else 0x88FFFFFF.toInt())
         icon("clock",45f,y+34,17f,soft)
         text("Hourly forecast",61f,y+34,15f,6)
         text(if(expanded) "Less" else "More",321f,y+34,13f,5,soft,true)
@@ -251,7 +274,7 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
             if(x<0 || x>390) continue
             val item=w.hours[i]
             val selected=hour==i
-            if(selected) box(x-24,y+60,48f,102f,23f,0x32FFFFFF)
+            if(selected) box(x-24,y+60,48f,102f,23f,divider)
             text(time(i),x,y+79,12.5f,6,if(selected) white else soft,true)
             icon(symbol(if(i==0) w.code else item.code,item.day),x,y+110,27f)
             text(deg(if(i==0) w.temp else item.temp),x,y+142,17f,6,white,true)
@@ -265,7 +288,7 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
             icon(name,x,sy+19,20f,if(i==2) gold else ice)
             text(listOf(wind(w.wind),"${w.humidity}%","${w.hours[0].rain}%")[i],x,sy+47,18f,6,white,true)
             text(listOf("Wind","Humidity","Rain chance")[i],x,sy+72,12f,5,soft,true)
-            if(i>0) box(x-59,sy+20,1f,56f,.5f,0x40FFFFFF)
+            if(i>0) box(x-59,sy+20,1f,56f,.5f,divider)
         }
         hit("summary",18f,sy,354f,96f) {expanded=!expanded}
         if(lift>travel*.92f) {
@@ -302,7 +325,7 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
             icon(symbol(d.code),126f,cy-6,26f)
             text("${d.rain}%",126f,cy+16,11f,6,ice,true)
             text(deg(d.low),183f,cy,15f,5,soft,true)
-            box(207f,cy-2.5f,78f,5f,3f,0x38FFFFFF)
+            box(207f,cy-2.5f,78f,5f,3f,divider)
             val begin=207f+76*(d.low-lo)/range
             val end=209f+76*(d.high-lo)/range
             p.shader=LinearGradient(207f,0f,285f,0f,ice,gold,Shader.TileMode.CLAMP)
@@ -385,34 +408,48 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
             text(title,29f,y,15f,6)
             pane(title,18f,y+22,354f,54f,27f)
             val w=344f/opts.size
+            val old=indicator[title] ?: selected.toFloat()
+            val pos=old+(selected-old)*easing
+            indicator[title]=pos
+            val extra=min(8f,abs(selected-pos)*6)
+            if(extra>.04f) moving=true
+            pane("choice",23f+pos*w-extra,y+27,w+2*extra,44f,22f,1f)
             opts.forEachIndexed { i,name ->
                 val x=23f+w*i
-                if(selected==i) pane("choice",x,y+27,w,44f,22f,1f)
                 text(name,x+w/2,y+49,14f,6,if(i==selected) white else soft,true)
                 hit(title+i,x,y+22,w,54f) {pick(i);app.save()}
             }
         }
-        options(94f,"Sky",listOf("Auto","Day","Dusk","Night"),app.skyTheme){app.skyTheme=it}
-        options(190f,"Temperature and wind",listOf("°C  ·  km/h","°F  ·  mph"),if(app.imperial) 1 else 0){app.imperial=it==1}
-        options(286f,"Glass quality",listOf("Eco","Balanced","Ultra"),app.quality){app.quality=it}
-        pane("sliders",18f,388f,354f,213f)
-        text("Glass tint",41f,414f,16f,6)
-        text("${(100*app.tint).roundToInt()}%",323f,414f,14f,5,soft,true)
-        box(44f,450f,302f,5f,3f,0x3CFFFFFF)
-        box(44f,450f,302f*app.tint,5f,3f,ice)
+        options(76f,"Theme",listOf("Scenic","White","Black","Gradient"),app.appearance) { app.applyAppearance(it) }
+        options(158f,"Scenic sky",listOf("Auto","Day","Dusk","Night"),app.skyTheme) {
+            app.skyTheme=it
+            app.applyAppearance(0)
+        }
+        options(240f,"Temperature and wind",listOf("°C  ·  km/h","°F  ·  mph"),if(app.imperial) 1 else 0){app.imperial=it==1}
+        options(322f,"Glass quality",listOf("Eco","Balanced","Ultra"),app.quality){app.quality=it}
+        pane("sliders",18f,410f,354f,196f)
+        text("Glass tint",41f,433f,16f,6)
+        text("${(100*app.tint).roundToInt()}%",323f,433f,14f,5,soft,true)
+        box(44f,462f,302f,5f,3f,divider)
+        box(44f,462f,302f*app.tint,5f,3f,ice)
         val knob=44f+302*app.tint
-        pane("tint",knob-16,437f,32f,32f,16f,1f)
-        box(knob-8,445f,16f,16f,8f,white)
-        hit("tint",25f,432f,340f,42f){}
+        pane("tint",knob-16,449f,32f,32f,16f,1f)
+        box(knob-8,457f,16f,16f,8f,white)
+        hit("tint",25f,441f,340f,42f){}
         fun toggle(name: String,cy: Float,value: Boolean,change: ()->Unit) {
             rule(41f,cy-29,308f)
             text(name,41f,cy,16f,5)
-            box(299f,cy-14,50f,28f,14f,if(value) 0xFF45CA9B.toInt() else 0x55FFFFFF)
-            box(if(value) 324f else 302f,cy-11,22f,22f,11f,white)
+            box(299f,cy-14,50f,28f,14f,if(value) 0xFF45CA9B.toInt() else divider)
+            val end=if(value) 324f else 302f
+            val origin=indicator[name] ?: end
+            val pos=origin+(end-origin)*easing
+            indicator[name]=pos
+            if(abs(pos-end)>.1f) moving=true
+            box(pos,cy-11,22f,22f,11f,Color.WHITE)
             hit(name,28f,cy-27,328f,54f){change();app.save()}
         }
-        toggle("Motion and tilt",507f,app.motion){app.motion=!app.motion}
-        toggle("Haptic feedback",565f,app.haptics){app.haptics=!app.haptics}
+        toggle("Motion and tilt",517f,app.motion){app.motion=!app.motion}
+        toggle("Haptic feedback",573f,app.haptics){app.haptics=!app.haptics}
         text("Luma Weather   ·   1.0",195f,632f,14f,6,white,true)
         text("Weather and city data by Open-Meteo ↗",195f,660f,13f,5,soft,true)
         hit("credits",34f,642f,322f,40f) {
@@ -426,6 +463,12 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         fx=(event.x-ox)/s; fy=(event.y-oy)/s
         val mx=fx-dx;val my=fy-dy
+        if(event.actionMasked==MotionEvent.ACTION_DOWN) {
+            tracker?.recycle()
+            tracker=VelocityTracker.obtain()
+            glide=0f
+        }
+        tracker?.addMovement(event)
         when(event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 dx=fx; dy=fy; drag=""
@@ -453,12 +496,25 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
             }
             MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> {
                 if(event.actionMasked==MotionEvent.ACTION_UP) {
+                    tracker?.computeCurrentVelocity(1000,3000*s)
+                    val vy=(tracker?.yVelocity ?: 0f)/s
                     when(drag) {
+                        "hours" -> glide=-(tracker?.xVelocity ?: 0f)/s
+                        "list" -> glide=-vy
                         "" -> down?.let { if(it.bounds.contains(fx,fy)){pulse();it.action()} }
-                        "lift" -> {expanded=if(abs(my)>40) my<0 else lift>travel/2;pulse()}
+                        "lift" -> {
+                            expanded=when {
+                                abs(vy)>300 -> vy<0
+                                abs(my)>40 -> my<0
+                                else -> lift>travel/2
+                            }
+                            velocity=(-vy).coerceIn(-1100f,1100f)
+                            pulse()
+                        }
                         "tint" -> app.save()
                     }
                 }
+                tracker?.recycle();tracker=null
                 down=null;drag=""
             }
         }
