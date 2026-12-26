@@ -1,0 +1,47 @@
+#!/bin/bash
+set -euo pipefail
+mkdir -p checks
+sha256sum -c SHA256SUMS
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+sudo chmod 666 /dev/kvm
+image="system-images;android-$API;google_apis;x86_64"
+sdkmanager "emulator" "platform-tools" "$image" > checks/install.log
+echo no | avdmanager create avd -n luma -k "$image" --device pixel_5
+emulator -avd luma -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -memory 3072 > checks/emulator.log 2>&1 &
+trap 'adb logcat -d > checks/logcat.txt; adb emu kill || true' EXIT
+timeout 180 adb wait-for-device
+timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+adb shell wm size 780x1688
+adb shell wm density 320
+adb shell input keyevent 82
+adb install -r Luma-Weather.apk
+adb shell am start -W -n dev.luma.weather/.MainActivity
+capture(){
+    sleep 2
+    adb shell pidof dev.luma.weather
+    adb exec-out screencap -p > "checks/$1.png"
+}
+sleep 9
+capture today
+adb shell input swipe 390 880 390 382 500
+capture expanded
+adb shell input tap 313 1540
+capture week
+adb shell input tap 348 570
+capture day
+adb shell input keyevent 4
+adb shell input tap 489 1540
+capture places
+adb shell input tap 680 1540
+sleep 2
+adb shell input text Zurich
+sleep 3
+capture search
+adb shell input keyevent 4
+sleep 1
+adb shell input keyevent 4
+sleep 1
+adb shell input tap 684 122
+capture settings
+adb logcat -b crash -d > checks/crash.txt
+! grep -q 'Process: dev.luma.weather' checks/crash.txt

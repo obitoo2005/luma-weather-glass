@@ -1,0 +1,37 @@
+name: Emulator checks
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Successful Android APK run ID
+        required: true
+      versions:
+        description: Android API matrix
+        default: '["31","37.0"]'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ${{ fromJSON(inputs.versions) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Luma-Weather
+          run-id: ${{ inputs.build }}
+          github-token: ${{ github.token }}
+      - name: Install and exercise release
+        env:
+          API: ${{ matrix.api }}
+        run: bash ci/emulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Screens-${{ matrix.api }}
+          path: checks/
