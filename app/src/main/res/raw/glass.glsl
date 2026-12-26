@@ -4,7 +4,7 @@ uniform sampler2D scene;
 uniform vec2 resolution, finger, state;
 uniform vec3 layoutInfo;
 uniform vec4 rect, effects;
-uniform float radius;
+uniform float radius, joinAmount;
 uniform int quality;
 out vec4 color;
 
@@ -19,7 +19,13 @@ vec2 skyUV(vec2 uv) {
 }
 float rounded(vec2 p,vec2 b,float r) {
     vec2 q=abs(p)-b+r;
-    return min(max(q.x,q.y),0.)+length(max(q,0.))-r;
+    float body = min(max(q.x,q.y),0.)+length(max(q,0.))-r;
+    if(joinAmount<0.) return body;
+    // A smooth union lets the search lens flow into the dock while it is pressed.
+    float orb = length(p-vec2(b.x+45.,0.))-33.-2.*joinAmount;
+    float k = 6.+36.*joinAmount;
+    float u = clamp(.5+.5*(orb-body)/k,0.,1.);
+    return mix(orb,body,u)-k*u*(1.-u);
 }
 void main(){
     vec2 pixel = vec2(gl_FragCoord.x,resolution.y-gl_FragCoord.y);

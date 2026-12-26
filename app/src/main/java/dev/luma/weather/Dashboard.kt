@@ -198,7 +198,8 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
     }
     private fun nav() {
         val y=h-76
-        pane("nav",18f,y,276f,66f,33f)
+        val contact = if(pressed=="search" || pressed.startsWith("tab")) force else 0f
+        panes.add(Pane(18f,y,276f,66f,33f,contact,join=max(contact,min(1f,abs(tabSpeed)*.19f))))
         val stretch=min(9f,abs(tabSpeed)*1.3f)
         pane("selected",24f+88f*tab-stretch,y+6,88f+2*stretch,54f,27f,1f)
         val names=listOf("Today","Week","Places")
@@ -209,7 +210,6 @@ class Dashboard(private val app: MainActivity, private val glass: Glass) : View(
             text(names[i],x,y+46,11.5f,6,col,true)
             hit("tab$i",x-44,y,88f,66f) { navigate(i) }
         }
-        pane("search",306f,y,66f,66f,33f)
         icon("search",339f,y+33,26f)
         hit("search",303f,y,71f,66f) {navigate(4)}
     }

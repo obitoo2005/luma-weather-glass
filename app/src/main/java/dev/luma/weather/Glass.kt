@@ -8,7 +8,7 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 data class Pane(val x: Float, val y: Float, val w: Float, val h: Float, val r: Float,
-                val pressed: Float = 0f, val active: Float = 0f)
+                val pressed: Float = 0f, val active: Float = 0f, val join: Float = -1f)
 data class Frame(val panes: List<Pane> = emptyList(), val scale: Float = 1f,
                  val x: Float = 0f, val y: Float = 0f, val mode: Int = 0, val time: Float = 0f,
                  val tilt: Float = 0f, val touchX: Float = -500f, val touchY: Float = -500f,
@@ -93,8 +93,10 @@ class Glass(context: Context) : GLSurfaceView(context), GLSurfaceView.Renderer {
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         for (g in f.panes) {
             val pad = 15f
+            val extra = if(g.join>=0f) 78f else 0f
             glScissor((f.x+(g.x-pad)*f.scale).toInt(), (sh-f.y-(g.y+g.h+pad)*f.scale).toInt(),
-                ((g.w+2*pad)*f.scale).toInt()+2, ((g.h+2*pad)*f.scale).toInt()+2)
+                ((g.w+extra+2*pad)*f.scale).toInt()+2, ((g.h+2*pad)*f.scale).toInt()+2)
+            glUniform1f(loc("joinAmount"),g.join)
             glUniform4f(loc("rect"),g.x+g.w/2,g.y+g.h/2,g.w/2,g.h/2)
             glUniform1f(loc("radius"),g.r)
             glUniform2f(loc("state"),g.pressed,g.active)
